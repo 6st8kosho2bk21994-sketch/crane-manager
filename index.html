@@ -33,12 +33,14 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
 </style>
 </head>
 <body>
-<header><div><div class="brand">🎮 クレゲ収支ノート</div><div class="sub">プレイ・景品・売却・お賽銭をまとめて管理</div></div><span class="pill">v2.0</span></header>
+<header><div><div class="brand">🎮 クレゲ収支ノート</div><div class="sub">プレイ・景品・売却・お賽銭をまとめて管理</div></div><span class="pill">v2.3</span></header>
 
 <section class="card hero">
  <div class="row"><b>今日のプレイ</b><span class="date" id="todayDate"></span></div>
  <div class="muted" style="margin-top:17px">今日のクレゲ使用額</div><div class="amount" id="todaySpend">¥0</div>
  <div class="muted" id="todayPlays">0回プレイ</div>
+ <label for="playMethod">プレイ方法</label>
+ <select id="playMethod"><option value="橋渡し">橋渡し</option><option value="フック">フック</option><option value="その他">その他</option></select>
  <div class="quick">
   <button class="primary" data-play="100">＋100円</button><button class="primary" data-play="500">＋500円</button><button class="primary" data-play="1000">＋1,000円</button>
  </div>
@@ -83,9 +85,18 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
  </div>
  <div id="form-sale" class="hidden">
   <label>景品名</label><input id="saleName" placeholder="売却した景品名">
+  <label>売却先</label>
+  <select id="salePlatform">
+   <option value="メルカリ">メルカリ</option>
+   <option value="Yahoo!フリマ">Yahoo!フリマ</option>
+   <option value="店舗買取">店舗買取</option>
+   <option value="その他">その他</option>
+  </select>
   <label>売却金額（円）</label><input id="saleAmount" type="number" min="1" inputmode="numeric" placeholder="例：2500">
-  <div class="grid2"><div><label>送料（円）</label><input id="shipping" type="number" min="0" inputmode="numeric" value="0"></div><div><label>手数料（円）</label><input id="fee" type="number" min="0" inputmode="numeric" value="0"></div></div>
-  <label>メモ（任意）</label><input id="saleMemo" placeholder="販売先など">
+  <div class="grid2"><div><label>販売手数料（円）</label><input id="fee" type="number" min="0" inputmode="numeric" placeholder="未入力なら0円"></div><div><label>送料（円）</label><input id="shipping" type="number" min="0" inputmode="numeric" placeholder="未入力なら0円"></div></div>
+  <label>梱包費（円）</label><input id="packing" type="number" min="0" inputmode="numeric" placeholder="未入力なら0円（箱・緩衝材など）">
+  <p class="small">手数料・送料・梱包費は空欄なら0円。店舗買取など費用がない場合は入力不要だよ。</p>
+  <label>メモ（任意）</label><input id="saleMemo" placeholder="取引番号など">
   <button class="primary full" id="saveSale">売却を記録</button>
  </div>
  <div id="form-offering" class="hidden">
@@ -110,6 +121,14 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
 </section>
 
 <section class="card">
+ <h2>Excelに書き出し</h2>
+ <p class="muted">月ごとの記録、または全期間の記録をExcelファイル（.xlsx）で保存できます。</p>
+ <label>書き出す月</label><input type="month" id="exportMonth">
+ <div class="grid2"><button class="good" id="exportMonthly">📅 この月をExcel出力</button><button class="primary" id="exportAll">📚 全期間をExcel出力</button></div>
+ <div class="small" id="exportStatus" style="margin-top:9px"></div>
+</section>
+
+<section class="card">
  <h2>データ管理</h2><p class="muted">記録はこのiPhoneのブラウザ内に保存されます。機種変更やブラウザのデータ消去に備えて、定期的にバックアップしてね。</p>
  <div class="grid2"><button class="ghost" id="backup">↓ バックアップ</button><button class="ghost" id="restore">↑ 復元</button></div>
  <input type="file" id="file" accept=".json,application/json" class="hidden"><div class="small" id="status" style="margin-top:9px"></div>
@@ -124,7 +143,7 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const month=()=>today().slice(0,7);
 const money=n=>'¥'+Number(n||0).toLocaleString('ja-JP');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const net=x=>Number(x.amount||0)-Number(x.shipping||0)-Number(x.fee||0);
+const net=x=>Number(x.amount||0)-Number(x.shipping||0)-Number(x.fee||0)-Number(x.packing||0);
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));$('status').textContent='保存済み'}catch(e){$('status').textContent='保存できません。すぐにバックアップしてください'}}
 function add(type,fields={}){records.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),type,date:today(),time:new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),...fields});persist();render()}
 function sum(list,fn){return list.reduce((s,x)=>s+fn(x),0)}
@@ -149,17 +168,17 @@ function render(){
  const label={play:'🎮 プレイ',prize:'🎁 景品獲得',sale:'💰 売却',offering:'⛩ お賽銭',expense:'🧾 その他の出費'};
  $('history').innerHTML=visible.length?visible.map(x=>{
   let value=x.type==='play'?'-'+money(x.amount):x.type==='sale'?'+'+money(net(x)):x.type==='offering'||x.type==='expense'?'-'+money(x.amount):'獲得';
-  let detail=x.type==='sale'?`送料 ${money(x.shipping)} / 手数料 ${money(x.fee)}`:x.type==='play'?`${x.count||1}回分`:x.store||'';
-  return `<div class="entry row"><div style="min-width:0"><div class="entry-title">${label[x.type]} ${esc(x.name||'')}</div><div class="entry-meta">${esc(x.date)} ${esc(x.time||'')} ${esc(detail)} ${x.memo?' · '+esc(x.memo):''}</div></div><div class="entry-value">${value}<br><button class="danger" data-del="${esc(x.id)}">削除</button></div></div>`;
+  let detail=x.type==='sale'?`${esc(x.platform||'売却')} / 手数料 ${money(x.fee)} / 送料 ${money(x.shipping)} / 梱包費 ${money(x.packing)}`:x.type==='play'?`${x.count||1}回分`:x.store||'';
+  return `<div class="entry row"><div style="min-width:0"><div class="entry-title">${label[x.type]} ${esc(x.name||'')}</div><div class="entry-meta">${esc(x.date)} ${esc(x.time||'')} ${x.type==='play'?'方法：'+esc(x.method||'未分類')+' · ':''}${esc(detail)} ${x.memo?' · '+esc(x.memo):''}</div></div><div class="entry-value">${value}<br><button class="danger" data-del="${esc(x.id)}">削除</button></div></div>`;
  }).join(''):'<div class="muted" style="text-align:center;padding:22px">該当する記録はありません</div>';
 }
-document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>add('play',{amount:Number(b.dataset.play),count:1}));
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>add('play',{amount:Number(b.dataset.play),count:1,method:$('playMethod').value}));
 $('undoPlay').onclick=()=>{let i=-1;for(let j=records.length-1;j>=0;j--)if(records[j].type==='play'&&records[j].date===today()){i=j;break}if(i<0){$('status').textContent='今日取り消せるプレイはありません';return}if(confirm('直前のプレイ記録を取り消す？')){records.splice(i,1);persist();render()}};
 $('showCustom').onclick=()=>{$('customBox').classList.toggle('hidden');if(!$('customBox').classList.contains('hidden'))$('customAmount').focus()};
 $('clearAmount').onclick=()=>{$('customAmount').value='';$('customAmount').focus()};
 $('addCustom').onclick=()=>{const n=Number($('customAmount').value);if(!Number.isInteger(n)||n<=0){alert('1円以上の金額を入力してね');return}add('play',{amount:n,count:1});$('customAmount').value=''};
 $('savePrize').onclick=()=>{const name=$('prizeName').value.trim();if(!name){alert('景品名を入力してね');return}add('prize',{name,store:$('prizeStore').value.trim(),memo:$('prizeMemo').value.trim()});['prizeName','prizeStore','prizeMemo'].forEach(id=>$(id).value='')};
-$('saveSale').onclick=()=>{const name=$('saleName').value.trim(),amount=Number($('saleAmount').value),shipping=Number($('shipping').value)||0,fee=Number($('fee').value)||0;if(!name||!Number.isFinite(amount)||amount<=0||shipping<0||fee<0){alert('景品名・売却金額を正しく入力してね');return}add('sale',{name,amount,shipping,fee,memo:$('saleMemo').value.trim()});['saleName','saleAmount','saleMemo'].forEach(id=>$(id).value='');$('shipping').value='0';$('fee').value='0'};
+$('saveSale').onclick=()=>{const name=$('saleName').value.trim(),amount=Number($('saleAmount').value),shipping=Number($('shipping').value)||0,fee=Number($('fee').value)||0,packing=Number($('packing').value)||0,platform=$('salePlatform').value;if(!name||!Number.isFinite(amount)||amount<=0||shipping<0||fee<0||packing<0){alert('景品名・売却金額・費用を正しく入力してね');return}add('sale',{name,amount,shipping,fee,packing,platform,memo:$('saleMemo').value.trim()});['saleName','saleAmount','saleMemo','shipping','fee','packing'].forEach(id=>$(id).value='');$('salePlatform').value='メルカリ'};
 $('saveOffering').onclick=()=>{const amount=Number($('offeringAmount').value);if(!Number.isInteger(amount)||amount<=0){alert('金額を入力してね');return}add('offering',{amount,memo:$('offeringMemo').value.trim()});$('offeringAmount').value='';$('offeringMemo').value=''};
 $('saveExpense').onclick=()=>{const name=$('expenseName').value.trim(),amount=Number($('expenseAmount').value);if(!name||!Number.isInteger(amount)||amount<=0){alert('内容と金額を入力してね');return}add('expense',{name,amount,memo:$('expenseMemo').value.trim()});['expenseName','expenseAmount','expenseMemo'].forEach(id=>$(id).value='')};
 $('clearOffering').onclick=()=>{$('offeringAmount').value='';$('offeringAmount').focus()};$('clearExpense').onclick=()=>{$('expenseAmount').value='';$('expenseAmount').focus()};
@@ -170,6 +189,43 @@ $('history').onclick=e=>{const id=e.target.dataset.del;if(id&&confirm('この記
 $('backup').onclick=()=>{const blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='クレゲ収支バックアップ.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(x=>x&&typeof x==='object'&&x.type&&x.date))throw Error();if(confirm('現在の記録をバックアップ内容で置き換える？')){records=data;persist();render();alert('復元しました')}}catch(err){alert('バックアップファイルを読み込めませんでした')}e.target.value=''};
+
+// Excel（.xlsx）を外部ライブラリなしで生成
+function xmlEsc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
+function colName(n){let out='';while(n){let r=(n-1)%26;out=String.fromCharCode(65+r)+out;n=Math.floor((n-1)/26)}return out}
+function sheetXml(rows){
+ const body=rows.map((row,ri)=>'<row r="'+(ri+1)+'">'+row.map((v,ci)=>{const ref=colName(ci+1)+(ri+1);if(typeof v==='number'&&Number.isFinite(v))return '<c r="'+ref+'"><v>'+v+'</v></c>';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>'}).join('')+'</row>').join('');
+ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+body+'</sheetData></worksheet>';
+}
+const crcTable=(()=>{let t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function zipStore(files){
+ const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+ for(const [name,content] of Object.entries(files)){const nb=enc.encode(name),data=enc.encode(content),crc=crc32(data),local=new Uint8Array(30+nb.length+data.length),v=new DataView(local.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0,true);v.setUint16(8,0,true);v.setUint16(10,0,true);v.setUint16(12,0,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,nb.length,true);v.setUint16(28,0,true);local.set(nb,30);local.set(data,30+nb.length);parts.push(local);
+  const cd=new Uint8Array(46+nb.length),d=new DataView(cd.buffer);d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0,true);d.setUint16(10,0,true);d.setUint16(12,0,true);d.setUint16(14,0,true);d.setUint32(16,crc,true);d.setUint32(20,data.length,true);d.setUint32(24,data.length,true);d.setUint16(28,nb.length,true);d.setUint16(30,0,true);d.setUint16(32,0,true);d.setUint16(34,0,true);d.setUint16(36,0,true);d.setUint32(38,0,true);d.setUint32(42,offset,true);cd.set(nb,46);central.push(cd);offset+=local.length;
+ }
+ const centralSize=central.reduce((a,b)=>a+b.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,central.length,true);ev.setUint16(10,central.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);ev.setUint16(20,0,true);return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function makeXlsx(list,filename,periodLabel){
+ const types={play:'プレイ',prize:'景品獲得',sale:'売却',offering:'お賽銭',expense:'その他の出費'};
+ const plays=list.filter(x=>x.type==='play'),sales=list.filter(x=>x.type==='sale'),offer=list.filter(x=>x.type==='offering'),expenses=list.filter(x=>x.type==='expense'),prizes=list.filter(x=>x.type==='prize');
+ const total=a=>a.reduce((s,x)=>s+Number(x.amount||0),0),saleNet=sales.reduce((s,x)=>s+net(x),0),playTotal=total(plays),offTotal=total(offer),expTotal=total(expenses);
+ const summary=[['クレゲ収支ノート 集計'],['対象期間',periodLabel],['プレイ支出',playTotal],['売却金額',total(sales)],['売却送料',sales.reduce((s,x)=>s+Number(x.shipping||0),0)],['売却手数料',sales.reduce((s,x)=>s+Number(x.fee||0),0)],['売却梱包費',sales.reduce((s,x)=>s+Number(x.packing||0),0)],['売却手取り',saleNet],['お賽銭',offTotal],['その他の出費',expTotal],['差引（売却手取り－プレイ－お賽銭－その他）',saleNet-playTotal-offTotal-expTotal],['プレイ回数',plays.reduce((s,x)=>s+Number(x.count||1),0)],['景品獲得数',prizes.length],['売却件数',sales.length]];
+ const methodTotal=m=>plays.filter(x=>(x.method||'未分類')===m).reduce((s,x)=>s+Number(x.amount||0),0);
+ summary.push(['橋渡し支出',methodTotal('橋渡し')],['フック支出',methodTotal('フック')],['その他のプレイ支出',methodTotal('その他')],['未分類のプレイ支出',methodTotal('未分類')]);
+ const detail=[['日付','時刻','種類','プレイ方法','景品・内容','店舗','売却先','金額（円）','送料（円）','手数料（円）','梱包費（円）','手取り（円）','メモ'],...list.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||'')).map(x=>[x.date||'',x.time||'',types[x.type]||x.type,x.type==='play'?(x.method||'未分類'):'',x.name||'',x.store||'',x.platform||'',Number(x.amount||0),Number(x.shipping||0),Number(x.fee||0),Number(x.packing||0),x.type==='sale'?net(x):'',x.memo||''])];
+ const summaryRows=summary.map(r=>r),files={
+ '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="集計" sheetId="1" r:id="rId1"/><sheet name="記録一覧" sheetId="2" r:id="rId2"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
+ 'xl/worksheets/sheet1.xml':sheetXml(summaryRows),'xl/worksheets/sheet2.xml':sheetXml(detail)};
+ const blob=zipStore(files),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);$('exportStatus').textContent=`${list.length}件の記録をExcelに書き出しました`;
+}
+$('exportMonth').value=month();
+$('exportMonthly').onclick=()=>{const m=$('exportMonth').value;if(!m){alert('対象月を選んでね');return}const list=records.filter(x=>(x.date||'').slice(0,7)===m);makeXlsx(list,`クレゲ収支_${m}.xlsx`,m)};
+$('exportAll').onclick=()=>{if(!records.length){alert('まだ記録がありません');return}makeXlsx(records,'クレゲ収支_全期間.xlsx','全期間')};
+
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 render();
 </script>
