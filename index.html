@@ -33,12 +33,12 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
 </style>
 </head>
 <body>
-<header><div><div class="brand">🎮 クレゲ収支ノート</div><div class="sub">プレイ・景品・売却・お賽銭をまとめて管理</div></div><span class="pill">v2.3</span></header>
+<header><div><div class="brand">🎮 クレゲ収支ノート</div><div class="sub">プレイ・未獲得分・景品・売却をまとめて管理</div></div><span class="pill">v2.4</span></header>
 
 <section class="card hero">
  <div class="row"><b>今日のプレイ</b><span class="date" id="todayDate"></span></div>
- <div class="muted" style="margin-top:17px">今日のクレゲ使用額</div><div class="amount" id="todaySpend">¥0</div>
- <div class="muted" id="todayPlays">0回プレイ</div>
+ <div class="muted" style="margin-top:17px">今日のクレゲ使用額（未獲得分を含む）</div><div class="amount" id="todaySpend">¥0</div>
+ <div class="muted" id="todayPlays">0回プレイ</div><div class="small" id="todayBreakdown" style="margin-top:5px">プレイ ¥0 ＋ 未獲得分 ¥0</div>
  <label for="playMethod">プレイ方法</label>
  <select id="playMethod"><option value="橋渡し">橋渡し</option><option value="フック">フック</option><option value="その他">その他</option></select>
  <div class="quick">
@@ -52,8 +52,8 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
 </section>
 
 <section class="stats">
- <div class="stat"><span>今月のクレゲ支出</span><b id="monthSpend">¥0</b></div>
- <div class="stat"><span>累計クレゲ支出</span><b id="allSpend">¥0</b></div>
+ <div class="stat"><span>今月のクレゲ使用額</span><b id="monthSpend">¥0</b></div>
+ <div class="stat"><span>累計クレゲ使用額</span><b id="allSpend">¥0</b></div>
  <div class="stat"><span>獲得景品</span><b id="prizeCount">0個</b></div>
  <div class="stat"><span>売却手取り累計</span><b id="saleNet">¥0</b></div>
 </section>
@@ -61,12 +61,12 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
 <section class="card">
  <h2>今月のまとめ</h2>
  <div class="monthline">
-  <div><div class="muted">お賽銭</div><b id="monthOffering">¥0</b></div>
+  <div><div class="muted">未獲得分（お賽銭）</div><b id="monthOffering">¥0</b></div>
   <div><div class="muted">その他の出費</div><b id="monthExpense">¥0</b></div>
   <div><div class="muted">売却手取り</div><b id="monthSale">¥0</b></div>
   <div><div class="muted">今月の差引</div><b id="monthBalance">¥0</b></div>
  </div>
- <p class="small">差引 ＝ 売却手取り − クレゲ支出 − お賽銭 − その他の出費</p>
+ <p class="small">クレゲ使用額 ＝ プレイ支出 ＋ 未獲得分（お賽銭）。差引 ＝ 売却手取り − クレゲ使用額 − その他の出費</p>
 </section>
 
 <section class="card">
@@ -74,7 +74,7 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
  <div class="tabs">
   <button class="active" data-tab="prize">🎁 景品</button>
   <button data-tab="sale">💰 売却</button>
-  <button data-tab="offering">⛩ お賽銭</button>
+  <button data-tab="offering">🎯 未獲得分</button>
   <button data-tab="expense">🧾 その他</button>
  </div>
  <div id="form-prize">
@@ -100,11 +100,11 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
   <button class="primary full" id="saveSale">売却を記録</button>
  </div>
  <div id="form-offering" class="hidden">
-  <div class="notice">お賽銭はクレゲ支出とは別枠で集計するよ。</div>
+  <div class="notice">「お賽銭」は景品が取れなかった分の使用金額だよ。今日・今月・累計のクレゲ使用額に加算するよ。</div>
   <label>金額（円）</label><div class="amountline"><input id="offeringAmount" type="number" min="1" inputmode="numeric" placeholder="例：100"><button class="ghost" id="clearOffering">クリア</button></div>
   <div class="quick"><button class="ghost" data-fill="offeringAmount" data-value="5">5円</button><button class="ghost" data-fill="offeringAmount" data-value="50">50円</button><button class="ghost" data-fill="offeringAmount" data-value="100">100円</button></div>
-  <label>場所・メモ（任意）</label><input id="offeringMemo" placeholder="例：〇〇神社">
-  <button class="good full" id="saveOffering">お賽銭を記録</button>
+  <label>店舗・台・メモ（任意）</label><input id="offeringMemo" placeholder="例：〇〇店・橋渡し台">
+  <button class="good full" id="saveOffering">未獲得分を記録</button>
  </div>
  <div id="form-expense" class="hidden">
   <label>内容</label><input id="expenseName" placeholder="例：駐車場代・交通費">
@@ -115,7 +115,7 @@ textarea{min-height:68px;resize:vertical}.amountline{display:grid;grid-template-
 </section>
 
 <section class="card">
- <div class="row wrap"><h2 style="margin:0">履歴</h2><select id="filter" style="width:auto;margin:0"><option value="all">すべて</option><option value="today">今日</option><option value="month">今月</option><option value="play">プレイ</option><option value="offering">お賽銭</option><option value="expense">その他の出費</option><option value="prize">景品</option><option value="sale">売却</option></select></div>
+ <div class="row wrap"><h2 style="margin:0">履歴</h2><select id="filter" style="width:auto;margin:0"><option value="all">すべて</option><option value="today">今日</option><option value="month">今月</option><option value="play">プレイ</option><option value="offering">未獲得分（お賽銭）</option><option value="expense">その他の出費</option><option value="prize">景品</option><option value="sale">売却</option></select></div>
  <input id="search" placeholder="景品名・店舗・メモを検索">
  <div id="history"></div>
 </section>
@@ -150,14 +150,15 @@ function sum(list,fn){return list.reduce((s,x)=>s+fn(x),0)}
 function render(){
  const d=records.filter(x=>x.date===today()),m=records.filter(x=>(x.date||'').slice(0,7)===month());
  const plays=records.filter(x=>x.type==='play'),prizes=records.filter(x=>x.type==='prize'),sales=records.filter(x=>x.type==='sale');
- const spend=sum(plays,x=>Number(x.amount||0)),mSpend=sum(m.filter(x=>x.type==='play'),x=>Number(x.amount||0));
- const mOffering=sum(m.filter(x=>x.type==='offering'),x=>Number(x.amount||0)),mExpense=sum(m.filter(x=>x.type==='expense'),x=>Number(x.amount||0)),mSale=sum(m.filter(x=>x.type==='sale'),net);
+ const playSpend=sum(plays,x=>Number(x.amount||0)),offeringSpend=sum(records.filter(x=>x.type==='offering'),x=>Number(x.amount||0)),spend=playSpend+offeringSpend;
+ const mPlaySpend=sum(m.filter(x=>x.type==='play'),x=>Number(x.amount||0)),mOffering=sum(m.filter(x=>x.type==='offering'),x=>Number(x.amount||0)),mSpend=mPlaySpend+mOffering,mExpense=sum(m.filter(x=>x.type==='expense'),x=>Number(x.amount||0)),mSale=sum(m.filter(x=>x.type==='sale'),net);
  $('todayDate').textContent=new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
- $('todaySpend').textContent=money(sum(d.filter(x=>x.type==='play'),x=>Number(x.amount||0)));
- $('todayPlays').textContent=sum(d.filter(x=>x.type==='play'),x=>Number(x.count||1))+'回プレイ';
+ const dPlay=sum(d.filter(x=>x.type==='play'),x=>Number(x.amount||0)),dOffering=sum(d.filter(x=>x.type==='offering'),x=>Number(x.amount||0));
+ $('todaySpend').textContent=money(dPlay+dOffering);
+ $('todayPlays').textContent=sum(d.filter(x=>x.type==='play'),x=>Number(x.count||1))+'回プレイ';$('todayBreakdown').textContent=`プレイ ${money(dPlay)} ＋ 未獲得分 ${money(dOffering)}`;
  $('monthSpend').textContent=money(mSpend);$('allSpend').textContent=money(spend);$('prizeCount').textContent=prizes.length+'個';
  $('saleNet').textContent=money(sum(sales,net));$('monthOffering').textContent=money(mOffering);$('monthExpense').textContent=money(mExpense);$('monthSale').textContent=money(mSale);
- $('monthBalance').textContent=money(mSale-mSpend-mOffering-mExpense);
+ $('monthBalance').textContent=money(mSale-mSpend-mExpense);
  const f=$('filter').value,q=$('search').value.trim().toLowerCase();
  let visible=records.filter(x=>{
   if(f==='today'&&x.date!==today())return false;
@@ -165,7 +166,7 @@ function render(){
   if(['play','offering','expense','prize','sale'].includes(f)&&x.type!==f)return false;
   return !q||[x.name,x.store,x.memo].some(v=>String(v||'').toLowerCase().includes(q));
  }).slice().reverse();
- const label={play:'🎮 プレイ',prize:'🎁 景品獲得',sale:'💰 売却',offering:'⛩ お賽銭',expense:'🧾 その他の出費'};
+ const label={play:'🎮 プレイ',prize:'🎁 景品獲得',sale:'💰 売却',offering:'🎯 未獲得分（お賽銭）',expense:'🧾 その他の出費'};
  $('history').innerHTML=visible.length?visible.map(x=>{
   let value=x.type==='play'?'-'+money(x.amount):x.type==='sale'?'+'+money(net(x)):x.type==='offering'||x.type==='expense'?'-'+money(x.amount):'獲得';
   let detail=x.type==='sale'?`${esc(x.platform||'売却')} / 手数料 ${money(x.fee)} / 送料 ${money(x.shipping)} / 梱包費 ${money(x.packing)}`:x.type==='play'?`${x.count||1}回分`:x.store||'';
@@ -176,7 +177,7 @@ document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>add('play',{am
 $('undoPlay').onclick=()=>{let i=-1;for(let j=records.length-1;j>=0;j--)if(records[j].type==='play'&&records[j].date===today()){i=j;break}if(i<0){$('status').textContent='今日取り消せるプレイはありません';return}if(confirm('直前のプレイ記録を取り消す？')){records.splice(i,1);persist();render()}};
 $('showCustom').onclick=()=>{$('customBox').classList.toggle('hidden');if(!$('customBox').classList.contains('hidden'))$('customAmount').focus()};
 $('clearAmount').onclick=()=>{$('customAmount').value='';$('customAmount').focus()};
-$('addCustom').onclick=()=>{const n=Number($('customAmount').value);if(!Number.isInteger(n)||n<=0){alert('1円以上の金額を入力してね');return}add('play',{amount:n,count:1});$('customAmount').value=''};
+$('addCustom').onclick=()=>{const n=Number($('customAmount').value);if(!Number.isInteger(n)||n<=0){alert('1円以上の金額を入力してね');return}add('play',{amount:n,count:1,method:$('playMethod').value});$('customAmount').value=''};
 $('savePrize').onclick=()=>{const name=$('prizeName').value.trim();if(!name){alert('景品名を入力してね');return}add('prize',{name,store:$('prizeStore').value.trim(),memo:$('prizeMemo').value.trim()});['prizeName','prizeStore','prizeMemo'].forEach(id=>$(id).value='')};
 $('saveSale').onclick=()=>{const name=$('saleName').value.trim(),amount=Number($('saleAmount').value),shipping=Number($('shipping').value)||0,fee=Number($('fee').value)||0,packing=Number($('packing').value)||0,platform=$('salePlatform').value;if(!name||!Number.isFinite(amount)||amount<=0||shipping<0||fee<0||packing<0){alert('景品名・売却金額・費用を正しく入力してね');return}add('sale',{name,amount,shipping,fee,packing,platform,memo:$('saleMemo').value.trim()});['saleName','saleAmount','saleMemo','shipping','fee','packing'].forEach(id=>$(id).value='');$('salePlatform').value='メルカリ'};
 $('saveOffering').onclick=()=>{const amount=Number($('offeringAmount').value);if(!Number.isInteger(amount)||amount<=0){alert('金額を入力してね');return}add('offering',{amount,memo:$('offeringMemo').value.trim()});$('offeringAmount').value='';$('offeringMemo').value=''};
@@ -207,10 +208,10 @@ function zipStore(files){
  const centralSize=central.reduce((a,b)=>a+b.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,central.length,true);ev.setUint16(10,central.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);ev.setUint16(20,0,true);return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function makeXlsx(list,filename,periodLabel){
- const types={play:'プレイ',prize:'景品獲得',sale:'売却',offering:'お賽銭',expense:'その他の出費'};
+ const types={play:'プレイ',prize:'景品獲得',sale:'売却',offering:'未獲得分（お賽銭）',expense:'その他の出費'};
  const plays=list.filter(x=>x.type==='play'),sales=list.filter(x=>x.type==='sale'),offer=list.filter(x=>x.type==='offering'),expenses=list.filter(x=>x.type==='expense'),prizes=list.filter(x=>x.type==='prize');
- const total=a=>a.reduce((s,x)=>s+Number(x.amount||0),0),saleNet=sales.reduce((s,x)=>s+net(x),0),playTotal=total(plays),offTotal=total(offer),expTotal=total(expenses);
- const summary=[['クレゲ収支ノート 集計'],['対象期間',periodLabel],['プレイ支出',playTotal],['売却金額',total(sales)],['売却送料',sales.reduce((s,x)=>s+Number(x.shipping||0),0)],['売却手数料',sales.reduce((s,x)=>s+Number(x.fee||0),0)],['売却梱包費',sales.reduce((s,x)=>s+Number(x.packing||0),0)],['売却手取り',saleNet],['お賽銭',offTotal],['その他の出費',expTotal],['差引（売却手取り－プレイ－お賽銭－その他）',saleNet-playTotal-offTotal-expTotal],['プレイ回数',plays.reduce((s,x)=>s+Number(x.count||1),0)],['景品獲得数',prizes.length],['売却件数',sales.length]];
+ const total=a=>a.reduce((s,x)=>s+Number(x.amount||0),0),saleNet=sales.reduce((s,x)=>s+net(x),0),playTotal=total(plays),offTotal=total(offer),craneTotal=playTotal+offTotal,expTotal=total(expenses);
+ const summary=[['クレゲ収支ノート 集計'],['対象期間',periodLabel],['通常プレイ支出',playTotal],['未獲得分（お賽銭）',offTotal],['クレゲ使用合計（プレイ＋未獲得分）',craneTotal],['売却金額',total(sales)],['売却送料',sales.reduce((s,x)=>s+Number(x.shipping||0),0)],['売却手数料',sales.reduce((s,x)=>s+Number(x.fee||0),0)],['売却梱包費',sales.reduce((s,x)=>s+Number(x.packing||0),0)],['売却手取り',saleNet],['その他の出費',expTotal],['差引（売却手取り－クレゲ使用合計－その他）',saleNet-craneTotal-expTotal],['プレイ回数',plays.reduce((s,x)=>s+Number(x.count||1),0)],['景品獲得数',prizes.length],['売却件数',sales.length]];
  const methodTotal=m=>plays.filter(x=>(x.method||'未分類')===m).reduce((s,x)=>s+Number(x.amount||0),0);
  summary.push(['橋渡し支出',methodTotal('橋渡し')],['フック支出',methodTotal('フック')],['その他のプレイ支出',methodTotal('その他')],['未分類のプレイ支出',methodTotal('未分類')]);
  const detail=[['日付','時刻','種類','プレイ方法','景品・内容','店舗','売却先','金額（円）','送料（円）','手数料（円）','梱包費（円）','手取り（円）','メモ'],...list.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||'')).map(x=>[x.date||'',x.time||'',types[x.type]||x.type,x.type==='play'?(x.method||'未分類'):'',x.name||'',x.store||'',x.platform||'',Number(x.amount||0),Number(x.shipping||0),Number(x.fee||0),Number(x.packing||0),x.type==='sale'?net(x):'',x.memo||''])];
